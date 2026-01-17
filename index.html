@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Online TOTP Generator</title>
+    <meta
+      name="description"
+      content="Client-side TOTP Generator. Generate 2FA codes directly in your browser."
+    />
+    <meta
+      name="keywords"
+      content="TOTP, 2FA, Two Factor Authentication, OTP, Generator, Security, Authenticator"
+    />
+    <style>
+      :root {
+        --primary-color: #0070f3;
+        --primary-hover: #0051a2;
+        --bg-color: #f0f2f5;
+        --card-bg: #ffffff;
+        --text-main: #1a1a1a;
+        --text-sub: #666666;
+        --border-color: #dddddd;
+        --danger-color: #d32f2f;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+          "Segoe UI Symbol";
+        background-color: var(--bg-color);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 1rem;
+        color: var(--text-main);
+      }
+
+      .container {
+        background-color: var(--card-bg);
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        padding: 2.5rem;
+        width: 100%;
+        max-width: 400px;
+        text-align: center;
+        transition: all 0.3s ease;
+      }
+
+      h1 {
+        margin: 0 0 0.5rem 0;
+        font-size: 1.75rem;
+        font-weight: 700;
+      }
+
+      h1 a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .subtitle {
+        color: var(--text-sub);
+        margin: 0 0 2rem 0;
+        font-size: 0.95rem;
+        line-height: 1.4;
+      }
+
+      input[type="text"] {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        margin-bottom: 1rem;
+        box-sizing: border-box;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+
+      input[type="text"]:focus {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 3px rgba(0, 112, 243, 0.1);
+      }
+
+      button {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        font-weight: 600;
+        color: white;
+        background-color: var(--primary-color);
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+      }
+
+      button:hover {
+        background-color: var(--primary-hover);
+      }
+
+      .reset-button {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        font-weight: 600;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+        background-color: transparent;
+        color: var(--text-sub);
+        border: 1px solid var(--border-color);
+        margin-top: 1.5rem;
+        text-decoration: none;
+      }
+
+      .reset-button:hover {
+        background-color: #f5f5f5;
+        color: var(--text-main);
+      }
+
+      .info {
+        color: var(--text-sub);
+        font-weight: 600;
+        font-size: 0.8rem;
+        margin: 0.5rem 0 0;
+        padding: 0.75rem;
+      }
+
+      .warning {
+        color: var(--danger-color);
+        font-size: 0.8rem;
+        background: rgba(211, 47, 47, 0.05);
+        padding: 0.75rem;
+        border-radius: 6px;
+        margin: 0;
+      }
+
+      .code-display {
+        font-family: "SF Mono", "Monaco", "Inconsolata", "Fira Mono",
+          "Droid Sans Mono", "Source Code Pro", monospace;
+        font-size: 3rem;
+        font-weight: 700;
+        letter-spacing: 0.2rem;
+        color: var(--text-main);
+        margin: 1.5rem 0;
+        white-space: nowrap;
+      }
+
+      .progress-container {
+        width: 100%;
+        background-color: #eee;
+        height: 6px;
+        border-radius: 3px;
+        overflow: hidden;
+        margin-bottom: 1rem;
+      }
+
+      .progress-bar {
+        height: 100%;
+        background-color: var(--primary-color);
+        width: 100%;
+        transition: width 0.1s linear;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .error-message {
+        color: var(--danger-color);
+        margin-bottom: 1rem;
+        font-size: 0.9rem;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1><a href="#">Online TOTP Generator</a></h1>
+      <p class="subtitle">
+        Generate TOTP codes for dev, QA, app store reviews...
+      </p>
+
+      <div id="setup-view">
+        <div id="error-msg" class="error-message"></div>
+        <form id="setup-form">
+          <input
+            type="text"
+            id="secret-input"
+            placeholder="Enter TOTP secret"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="submit">Generate</button>
+        </form>
+        <p class="info">The secret is never sent to the server.</p>
+        <p class="warning">This page should only be used for testing.</p>
+      </div>
+
+      <div id="code-view" class="hidden">
+        <div id="totp-code" class="code-display">------</div>
+        <div class="progress-container">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <a href="#" class="reset-button">Enter new secret</a>
+      </div>
+    </div>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const secretInput = document.getElementById("secret-input");
+        const setupForm = document.getElementById("setup-form");
+        const setupView = document.getElementById("setup-view");
+        const codeView = document.getElementById("code-view");
+        const totpDisplay = document.getElementById("totp-code");
+        const progressBar = document.getElementById("progress-bar");
+        const errorMsg = document.getElementById("error-msg");
+
+        let timerInterval;
+
+        const base32chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        function base32ToBuf(str) {
+          let bitstr = "";
+          for (let i = 0; i < str.length; i++) {
+            const val = base32chars.indexOf(str[i].toUpperCase());
+            if (val < 0) continue; // skip invalid characters
+            bitstr += val.toString(2).padStart(5, "0");
+          }
+          const buf = new Uint8Array(Math.floor(bitstr.length / 8));
+          for (let i = 0; i < buf.length; i++) {
+            buf[i] = parseInt(bitstr.substr(i * 8, 8), 2);
+          }
+          return buf;
+        }
+
+        async function generateTOTP(secretBuf) {
+          // 1. Counter based on 30s epoch
+          const epoch = Math.floor(Date.now() / 1000);
+          const counter = Math.floor(epoch / 30);
+
+          // Convert counter to 8-byte big-endian buffer
+          const counterBuf = new Uint8Array(8);
+          new DataView(counterBuf.buffer).setBigUint64(
+            0,
+            BigInt(counter),
+            false
+          );
+
+          // 2. HMAC-SHA-1
+          const key = await window.crypto.subtle.importKey(
+            "raw",
+            secretBuf,
+            { name: "HMAC", hash: "SHA-1" },
+            false,
+            ["sign"]
+          );
+          const signature = await window.crypto.subtle.sign(
+            "HMAC",
+            key,
+            counterBuf
+          );
+          const hmac = new Uint8Array(signature);
+
+          // 3. Dynamic Truncation
+          const offset = hmac[hmac.length - 1] & 0xf;
+          const binary =
+            ((hmac[offset] & 0x7f) << 24) |
+            ((hmac[offset + 1] & 0xff) << 16) |
+            ((hmac[offset + 2] & 0xff) << 8) |
+            (hmac[offset + 3] & 0xff);
+
+          const otp = binary % 1000000;
+          return otp.toString().padStart(6, "0");
+        }
+
+        function init() {
+          const hash = window.location.hash.substring(1);
+
+          if (hash) {
+            const cleanSecret = hash.replace(/\s/g, "");
+            if (!cleanSecret) {
+              showView("setup");
+              stopTotp();
+              return;
+            }
+
+            startTotp(cleanSecret).catch((e) => {
+              console.error("TOTP Error:", e);
+              showError("Invalid secret. Ensure it is a valid Base32 string.");
+              showView("setup");
+              window.location.hash = "";
+            });
+          } else {
+            showView("setup");
+            stopTotp();
+          }
+        }
+
+        function showView(viewName) {
+          if (viewName === "code") {
+            setupView.classList.add("hidden");
+            codeView.classList.remove("hidden");
+          } else {
+            setupView.classList.remove("hidden");
+            codeView.classList.add("hidden");
+            secretInput.value = "";
+            secretInput.focus();
+          }
+        }
+
+        function showError(msg) {
+          errorMsg.textContent = msg;
+          errorMsg.style.display = "block";
+        }
+
+        async function startTotp(secretStr) {
+          stopTotp();
+
+          const secretBuf = base32ToBuf(secretStr);
+          if (secretBuf.length === 0) {
+            throw new Error("Secret decoded to empty buffer");
+          }
+
+          showView("code");
+
+          const update = async () => {
+            try {
+              const code = await generateTOTP(secretBuf);
+              const formattedCode = code.slice(0, 3) + " " + code.slice(3);
+              totpDisplay.textContent = formattedCode;
+
+              // Progress
+              const period = 30;
+              const elapsed = (Date.now() / 1000) % period;
+              const remainingPercentage = ((period - elapsed) / period) * 100;
+              progressBar.style.width = `${remainingPercentage}%`;
+            } catch (err) {
+              console.error("Generation failed", err);
+              stopTotp();
+              showError("Failed to generate code.");
+              showView("setup");
+            }
+          };
+
+          await update();
+          timerInterval = setInterval(update, 100);
+        }
+
+        function stopTotp() {
+          if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+          }
+        }
+
+        setupForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const secret = secretInput.value.trim();
+          if (!secret) {
+            showError("Please enter a secret.");
+            return;
+          }
+          window.location.hash = secret;
+        });
+
+        window.addEventListener("hashchange", init);
+
+        init();
+      });
+    </script>
+  </body>
+</html>
